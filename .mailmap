@@ -1,0 +1,9 @@
+# Fold leftover AI / alternate-account identities into qmmughal.
+# GitHub uses this file when computing the Contributors sidebar.
+Qaiser <qmmughal@gmail.com> Claude <noreply@anthropic.com>
+Qaiser <qmmughal@gmail.com> Claude Sonnet 5 <noreply@anthropic.com>
+Qaiser <qmmughal@gmail.com> <noreply@anthropic.com>
+Qaiser <qmmughal@gmail.com> Cursor <cursoragent@cursor.com>
+Qaiser <qmmughal@gmail.com> <cursoragent@cursor.com>
+Qaiser <qmmughal@gmail.com> Qaiser Mehmood <qaiser.mehmood@moore.be>
+Qaiser <qmmughal@gmail.com> <qaiser.mehmood@moore.be>
