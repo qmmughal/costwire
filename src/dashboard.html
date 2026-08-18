@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>CostWire — usage ledger</title>
+<style>
+  :root {
+    --paper: #f7f5ef;
+    --ink: #16233b;
+    --ink-soft: #5b657a;
+    --rule: #d8d3c4;
+    --amber: #b45309;
+    --green: #226b46;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--paper); color: var(--ink);
+    font: 15px/1.5 "Georgia", serif;
+  }
+  header {
+    display: flex; justify-content: space-between; align-items: baseline;
+    padding: 28px 40px 18px; border-bottom: 3px double var(--ink);
+  }
+  header h1 { font: 700 22px/1 "Georgia", serif; letter-spacing: .04em; margin: 0; }
+  header .sub { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 12px; color: var(--ink-soft); }
+  main { max-width: 1040px; margin: 0 auto; padding: 32px 24px 64px; }
+
+  /* signature: odometer-style spend readout */
+  .meter {
+    text-align: center; padding: 36px 0 28px; border-bottom: 1px solid var(--rule);
+  }
+  .meter .label { font-size: 12px; letter-spacing: .22em; text-transform: uppercase; color: var(--ink-soft); }
+  .meter .value {
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: clamp(44px, 8vw, 76px); font-weight: 600;
+    font-variant-numeric: tabular-nums; color: var(--amber); letter-spacing: .02em;
+  }
+  .meter .period { font-size: 13px; color: var(--ink-soft); font-style: italic; }
+
+  .row { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0; border-bottom: 1px solid var(--rule); }
+  .cell { padding: 20px 12px; text-align: center; border-right: 1px solid var(--rule); }
+  .cell:last-child { border-right: 0; }
+  .cell .k { font-size: 11px; letter-spacing: .18em; text-transform: uppercase; color: var(--ink-soft); }
+  .cell .v { font-family: ui-monospace, Menlo, monospace; font-size: 24px; font-variant-numeric: tabular-nums; }
+
+  section { margin-top: 40px; }
+  section h2 { font-size: 13px; letter-spacing: .2em; text-transform: uppercase; border-bottom: 1px solid var(--ink); padding-bottom: 6px; }
+  table { width: 100%; border-collapse: collapse; font-family: ui-monospace, Menlo, monospace; font-size: 13px; }
+  th { text-align: left; font-weight: 400; color: var(--ink-soft); padding: 8px 6px; border-bottom: 1px solid var(--rule); }
+  td { padding: 8px 6px; border-bottom: 1px dotted var(--rule); font-variant-numeric: tabular-nums; }
+  td.num, th.num { text-align: right; }
+  svg { width: 100%; height: 120px; display: block; }
+  .empty { color: var(--ink-soft); font-style: italic; padding: 24px 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>CostWire</h1>
+  <div class="sub" id="health">usage ledger · last 30 days</div>
+</header>
+<main>
+  <div class="meter">
+    <div class="label">Total LLM spend</div>
+    <div class="value" id="spend">$0.0000</div>
+    <div class="period">across all providers, last 30 days</div>
+  </div>
+
+  <div class="row">
+    <div class="cell"><div class="k">Requests</div><div class="v" id="reqs">0</div></div>
+    <div class="cell"><div class="k">Prompt tokens</div><div class="v" id="ptok">0</div></div>
+    <div class="cell"><div class="k">Completion tokens</div><div class="v" id="ctok">0</div></div>
+    <div class="cell"><div class="k">Avg latency</div><div class="v" id="lat">0 ms</div></div>
+  </div>
+
+  <section>
+    <h2>Daily spend</h2>
+    <svg id="spark" viewBox="0 0 1000 120" preserveAspectRatio="none"></svg>
+  </section>
+
+  <section>
+    <h2>By model</h2>
+    <table>
+      <thead><tr><th>Model</th><th class="num">Requests</th><th class="num">Tokens</th><th class="num">Avg ms</th><th class="num">Cost</th></tr></thead>
+      <tbody id="models"><tr><td colspan="5" class="empty">No traffic recorded yet. Point your app at this proxy and refresh.</td></tr></tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2>By app</h2>
+    <table>
+      <thead><tr><th>App (x-costwire-app)</th><th class="num">Requests</th><th class="num">Cost</th></tr></thead>
+      <tbody id="apps"></tbody>
+    </table>
+  </section>
+</main>
+<script>
+const fmt = (n) => Number(n).toLocaleString("en-US");
+const usd = (n) => "$" + Number(n).toFixed(4);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({
+  "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+}[c]));
+
+async function load() {
+  const [stats, health] = await Promise.all([
+    fetch("/api/stats").then((r) => r.json()),
+    fetch("/api/health").then((r) => r.json()),
+  ]);
+
+  document.getElementById("spend").textContent = usd(stats.totals.costUsd);
+  document.getElementById("reqs").textContent = fmt(stats.totals.requests);
+  document.getElementById("ptok").textContent = fmt(stats.totals.promptTokens);
+  document.getElementById("ctok").textContent = fmt(stats.totals.completionTokens);
+  document.getElementById("lat").textContent = Math.round(stats.totals.avgLatencyMs) + " ms";
+  document.getElementById("health").textContent =
+    "usage ledger · last 30 days · AgentWire " +
+    (health.agentwire.enabled ? "on (" + health.agentwire.exported + " traces)" : "off");
+
+  if (stats.byModel.length) {
+    document.getElementById("models").innerHTML = stats.byModel
+      .map((m) =>
+        `<tr><td>${esc(m.model)}</td><td class="num">${fmt(m.requests)}</td><td class="num">${fmt(m.tokens)}</td><td class="num">${Math.round(m.avgLatencyMs)}</td><td class="num">${usd(m.costUsd)}</td></tr>`)
+      .join("");
+  }
+  document.getElementById("apps").innerHTML = stats.byApp
+    .map((a) => `<tr><td>${esc(a.appKey)}</td><td class="num">${fmt(a.requests)}</td><td class="num">${usd(a.costUsd)}</td></tr>`)
+    .join("") || '<tr><td colspan="3" class="empty">—</td></tr>';
+
+  drawSpark(stats.daily);
+}
+
+function drawSpark(daily) {
+  const svg = document.getElementById("spark");
+  if (!daily.length) { svg.innerHTML = ""; return; }
+  const max = Math.max(...daily.map((d) => d.costUsd), 1e-9);
+  const w = 1000, h = 120, pad = 6;
+  const step = (w - pad * 2) / Math.max(daily.length - 1, 1);
+  const pts = daily.map((d, i) =>
+    `${pad + i * step},${h - pad - (d.costUsd / max) * (h - pad * 2)}`).join(" ");
+  svg.innerHTML =
+    `<polyline points="${pts}" fill="none" stroke="#b45309" stroke-width="2.5"/>` +
+    daily.map((d, i) =>
+      `<circle cx="${pad + i * step}" cy="${h - pad - (d.costUsd / max) * (h - pad * 2)}" r="3" fill="#16233b"><title>${d.day}: ${usd(d.costUsd)}</title></circle>`).join("");
+}
+
+load();
+setInterval(load, 10_000);
+</script>
+</body>
+</html>

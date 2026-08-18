@@ -1,0 +1,15 @@
+services:
+  costwire:
+    build: .
+    ports: ["4040:4040"]
+    environment:
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      # Optional AgentWire deep-observability export:
+      AGENTWIRE_URL: ${AGENTWIRE_URL:-}
+      AGENTWIRE_API_KEY: ${AGENTWIRE_API_KEY:-}
+      COSTWIRE_STORE_PROMPTS: ${COSTWIRE_STORE_PROMPTS:-0}
+    volumes:
+      - costwire-data:/data
+volumes:
+  costwire-data:
